@@ -1,0 +1,60 @@
+lat,lon,travel_minutes,amplitude_m,uncertain,country,name
+11.675,92.761,15,1.75,0,India,"Port Blair, Andaman Islands"
+1.729,98.785,107,1.23,0,Indonesia,"Sibolga, Sumatra"
+7.83,98.42,116,1.11,0,Thailand,Phuket
+20.63,92.32,132,0.31,0,Bangladesh,St. Martin's Island
+-12.1167,96.8919,138,0.3,0,Australia,Cocos Island (keeling)
+20.26,86.7,148,1.59,0,India,"Paradip, Orissa"
+6.7,99.65,148,0.89,0,Thailand,Tarutao
+9.23,98.38,153,0.7,0,Thailand,Kuraburi
+13.083,80.3,154,1.62,0,India,Chennai (madras)
+17.65,83.28,156,1.46,0,India,Visakhapatnam
+8.07,98.87,166,0.84,0,Thailand,Krabi
+6.9483,79.8533,170,1.94,0,Sri Lanka,Colombo
+9.95,98.6,181,0.71,0,Thailand,Ranong
+-5.51,105.35,183,0.65,0,Indonesia,"Panjang, Se. Sumatra"
+4.18,73.52,195,1.08,0,Maldives,Male
+-0.6867,73.1517,197,0.7,0,Maldives,Gan
+8.75,78.2,205,0.91,0,India,"Tuticorin, Tamil Nadu"
+3.78,98.72,205,0.47,0,Indonesia,"Belawan, Sumatra"
+6.767,73.167,211,1.09,0,Maldives,"Hanimaadhoo, Haa Dhaalu"
+-8.29,111.73,211,0.51,0,Indonesia,"Prigi, S. Java"
+7.5,99.3,221,0.63,0,Thailand,Trang
+-7.283,72.4,226,0.45,0,Uk Territory,"Diego Garcia, Chagos Islands"
+8.93,76.54,249,1.09,0,India,Neendakara
+6.65,100.02,256,0.29,0,Thailand,Satun
+-8.73,116.07,268,0.93,0,Indonesia,"Lembar, Lombok"
+9.96,76.26,282,0.75,0,India,"Kochi (cochin), Kerala"
+-21.954861,114.140889,326,0.3,0,Australia,Exmouth
+-19.68024,63.42119,341,,0,Mauritius,"Rodrigues Island, Port Mathurin"
+15.42,73.8,354,0.79,0,India,"Mormugao, Goa"
+-30.28729,115.04282,371,0.43,0,Australia,Jurien Bay
+-31.82,115.73,383,0.55,0,Australia,Hillarys Harbour
+-21.65,115.133,386,0.52,0,Australia,Onslow
+-38.72,77.54,390,0.08,0,French Southern And Antarctic Territories,Ile Saint-paul
+-28.7631,114.5647,391,0.79,0,Australia,Geraldton
+-32.055833,115.73944,396,0.46,0,Australia,Fremantle
+-32.601376,115.629983,396,0.41,0,Australia,Cape Bouvard
+-32.05,115.733333,401,0.4,0,Australia,Fremantle Boat Harbour
+-24.9,113.65,406,0.61,0,Australia,Carnarvon
+-20.1573,57.5041,407,0.98,0,Mauritius,Port Louis Harbour
+-20.64,116.755,411,0.45,0,Australia,King Bay
+-20.935,55.2847,416,0.35,0,Reunion (french Territory),Reunion
+-20.583333,117.166667,416,0.37,0,Australia,Cape Lambert
+-33.630431,115.3944,421,0.6,0,Australia,Port Geographe (busselton)
+16.941,54.008,429,1.39,0,Oman,Salalah
+-33.3,115.6,431,0.92,0,Australia,Bunbury
+-4.6762,55.5294,437,1.39,0,Seychelles,"Pointe La Rue, Mahe Island"
+-31.959681,115.857261,441,0.08,0,Australia,Perth (barrack)
+-35.033333,117.883333,451,0.19,0,Australia,Albany
+-20.316667,118.566667,466,0.3,0,Australia,Port Hedland
+-33.870889,121.895361,480,0.43,0,Australia,Esperance
+22.5,69.1,484,0.23,0,India,"Okha, Gujarat"
+-2.282,40.909,533,0.5,0,Kenya,Lamu
+-49.35,70.22,540,0.34,0,French Southern And Antarctic Territories,Kerguelen
+-6.15,39.18,581,0.36,0,Tanzania,Zanzibar
+-18,122.2166,605,0.04,1,Australia,Broome
+-28.8,32.083,667,0.76,0,South Africa,Richards Bay
+-33.02,27.92,689,0.64,0,South Africa,East London
+-33.96666,25.63333,733,1.34,0,South Africa,Port Elizabeth
+-34.178611,22.135278,782,0.78,0,South Africa,Mossel Bay (mosselbaai)

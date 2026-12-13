@@ -1,0 +1,370 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue,citecolor=black]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.2}
+
+\title{simbook: four simulation methods and how well they work}
+\author{Harsh Bharadwaj}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+\texttt{simbook} is a small header-only C++ library containing four standard
+methods of numerical simulation: time stepping for orbits, the Barnes--Hut tree
+for gravity, fast marching for the Eikonal equation, and walk on spheres for
+Laplace's equation. Each is tested against a problem with a known answer, and
+its measured rate of convergence is compared with the rate the theory gives.
+This report states what each method is, why it has the accuracy it has, and
+what was measured. Two applications are included: a collision of two disc
+galaxies, and the arrival time of the 2004 Indian Ocean tsunami compared with
+58 tide gauges. The code, the tests and the programs that produced every
+number here are at \url{https://github.com/pac-man21/simbook}.
+\end{abstract}
+
+\section{The idea of a convergence test}
+
+A numerical method has a parameter that controls its accuracy: a time step
+$h$, a grid spacing, an opening angle. For most methods the error behaves
+like $C h^p$ when $h$ is small, and $p$ is called the order. The order can be
+derived on paper, and it can be measured: run the method at several values
+of $h$ on a problem with a known answer and plot the error against $h$ on
+logarithmic axes. The points fall on a line of slope $p$.
+
+If the measured slope matches the derived one, the code is very likely doing
+what was intended. If it does not, something is wrong, and it is often
+something that leaves the output looking plausible. Section~\ref{sec:fmm}
+has an example. Every method in the library is tested this way.
+Table~\ref{tab:summary} collects the results.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llll}
+\hline
+Method & Reference solution & Expected & Measured \\
+\hline
+Euler & Kepler orbit & order 1 & 1.00 at small steps \\
+Leapfrog & Kepler orbit & order 2 & 2.00 \\
+Yoshida & Kepler orbit & order 4 & 3.99 \\
+Tree, monopole (2D, 3D) & direct sum & $(s/d)^2$ & 2.01, 2.02 \\
+Tree, quadrupole (2D, 3D) & direct sum & $(s/d)^3$ & 3.15, 2.97 \\
+Fast marching, first order & closed form & order 1 & 1.01 \\
+Fast marching, second order & closed form & order 2 & 2.06 \\
+Walk on spheres & harmonic functions & $n^{-1/2}$ & exponent 0.50 \\
+\hline
+\end{tabular}
+\caption{Expected and measured rates of convergence.}
+\label{tab:summary}
+\end{table}
+
+Timings were taken on a laptop with an 8-core Intel i7-11800H (16 hardware
+threads) and an NVIDIA RTX 3050 Ti, using GCC 15 at \texttt{-O3}. Units are
+such that $G = 1$.
+
+\section{Time stepping}
+
+Newton's equations for $N$ bodies are $\dot x = v$, $\dot v = a(x)$. Three
+methods advance $(x, v)$ by a step $h$.
+
+\textbf{Euler:} $x \leftarrow x + h v$, $v \leftarrow v + h\,a(x)$. One step is
+wrong by a term of size $h^2$; over the $T/h$ steps needed to reach a fixed
+time the errors add to something of size $h$. First order.
+
+\textbf{Leapfrog:}
+\[
+v_{1/2} = v_0 + \tfrac{h}{2} a(x_0), \qquad
+x_1 = x_0 + h\,v_{1/2}, \qquad
+v_1 = v_{1/2} + \tfrac{h}{2} a(x_1).
+\]
+It costs one force evaluation per step, like Euler, but the step is symmetric
+in time: running it with $-h$ undoes it exactly. A symmetric method cannot
+have odd order. Suppose the step $\Phi_h$ differs from the exact solution
+$\varphi_h$ by $C h^{p+1}$ to leading order. Applying $\Phi_{-h}$ after
+$\Phi_h$ leaves an error $(1 + (-1)^{p+1})\,C h^{p+1}$, and symmetry says the
+result is exact, so $p + 1$ must be odd. Leapfrog is at least first order,
+hence at least second.
+
+Each of its three sub-steps is a shear of phase space, which makes the method
+symplectic. The consequence (Hairer, Lubich \& Wanner 2003, quoted and not
+derived here) is that the numerical orbit is very nearly the exact orbit of a
+slightly different energy function, so the true energy oscillates without
+drifting. Angular momentum is conserved exactly: a drift changes it by
+$h \sum m_i\, v_i \times v_i = 0$, and a kick by a multiple of the total
+internal torque, which is zero for forces along the lines joining the bodies.
+
+\textbf{Yoshida (1990):} three leapfrog steps of lengths $w_1 h$, $w_0 h$,
+$w_1 h$. Leapfrog's local error is $C h^3 + O(h^5)$. Asking the three steps
+to cover a time $h$ and their $h^3$ errors to cancel gives
+\[
+2 w_1 + w_0 = 1, \quad 2 w_1^3 + w_0^3 = 0
+\quad\Longrightarrow\quad
+w_1 = \frac{1}{2 - 2^{1/3}}, \quad w_0 = 1 - 2 w_1 \approx -1.70 .
+\]
+The result is symmetric with no $h^3$ term, so it is fourth order. The middle
+step runs backwards in time.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.49\textwidth]{integrator_convergence.png}
+\includegraphics[width=0.49\textwidth]{integrator_energy.png}
+\caption{Two bodies on a Kepler orbit of eccentricity 0.5. Left: error in
+position at $t = 3$ against step size. Right: largest energy error in each
+orbit, at 200 steps per orbit.}
+\label{fig:integrators}
+\end{figure}
+
+Figure~\ref{fig:integrators} shows both properties. The slopes are 0.94
+(Euler, reaching 1.00 between the two smallest steps), 2.00 and 3.99. Over
+fifty orbits leapfrog's energy error stays at $2.7 \times 10^{-3}$ and
+Yoshida's at $2.0 \times 10^{-5}$, the same in the last orbit as in the first.
+Euler's energy is off by 93\% after ten orbits.
+
+\section{Gravity with a Barnes--Hut tree}
+
+Summing the pull of every body on every other costs $N^2$ operations. Barnes
+and Hut (1986) sort the bodies into a tree of square cells (cubes in three
+dimensions) and store the mass and centre of mass of each cell. A cell of
+width $s$ at distance $d$ is treated as one point if $s/d$ is below an
+opening angle $\theta$, and is opened into its children otherwise. The library
+implements this once for two and three dimensions.
+
+\subsection{The expansion and its error}
+
+For a cell with masses $m_k$ at offsets $d_k$ from its centre of mass, the
+potential at a distant point $r$ is
+\[
+\phi(r) = -\sum_k \frac{m_k}{|r - d_k|}
+= -\frac{M}{r} \;-\; \frac{r \cdot \sum_k m_k d_k}{r^3}
+\;-\; \frac{r^{\mathsf T} Q\, r}{2 r^5} \;-\; \dots,
+\qquad Q = \sum_k m_k \left(3\, d_k d_k^{\mathsf T} - |d_k|^2 I\right).
+\]
+The second term is zero because the offsets are measured from the centre of
+mass. So a single point (the monopole) leaves a relative error of order
+$(s/d)^2$, and keeping the quadrupole $Q$ leaves $(s/d)^3$. The acceleration
+with both terms is
+\[
+a = -\frac{M r}{r^3} + \frac{Q r}{r^5} - \frac{5}{2}\frac{(r^{\mathsf T} Q r)\, r}{r^7}.
+\]
+
+A cell is accepted only if $d > s/\theta + \delta$, with $\delta$ the distance
+between the cell's centre of mass and its geometric centre. This is Barnes's
+correction to the plain rule $s/d < \theta$, which can accept a cell from
+inside it when the mass is bunched in a corner.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{tree_accuracy.png}
+\caption{Force error of the tree against the direct sum, in two dimensions.
+Left: one clump of 300 random bodies seen from a distance. Right: all forces
+in a system of 20{,}000 bodies.}
+\label{fig:tree-accuracy}
+\end{figure}
+
+Figure~\ref{fig:tree-accuracy} (left) confirms the two rates on a single
+distant clump: slopes $-2.01$ and $-3.15$, the latter still settling towards
+$-3$. In three dimensions they are $-2.02$ and $-2.97$.
+
+Over a whole system (right) the error falls faster: slopes 2.45 and 4.24, and
+not constant along the curve. No formula for these is offered, but one cause
+was isolated. A cell that is evenly filled is nearly symmetric about its
+centre, and every odd moment of a symmetric cell vanishes. The octupole term
+responsible for $(s/d)^3$ is then missing. Repeating the single-clump test
+with a regular lattice in place of random points gives order 4.00 with the
+quadrupole, in two and in three dimensions, and in three dimensions the
+monopole alone also gives 4.00, because a cube has no quadrupole either. At
+$\theta = 0.5$ with quadrupoles the RMS force error is 0.04\%.
+
+\subsection{Cost}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.49\textwidth]{tree_runtime.png}
+\includegraphics[width=0.49\textwidth]{gpu_runtime.png}
+\caption{Seconds per force evaluation. Left: tree and direct sum on 16
+threads. Right: the direct sum on a GPU.}
+\label{fig:tree-cost}
+\end{figure}
+
+The tree is built by sorting: each cell with more than 8 bodies is split, and
+its bodies are reordered so that each child's bodies are contiguous. The
+bodies end up in the order a depth-first walk meets them, and the force walk
+visits them in that order.
+
+\begin{itemize}
+\item \textbf{Scaling with $N$.} The fitted exponent is 2.02 for the direct
+sum and 1.15 for the tree (1.18 in three dimensions). At 256{,}000 bodies the
+tree takes 0.106~s against 27.2~s. Four million bodies take 2.5~s in two
+dimensions and 8.6~s in three.
+\item \textbf{Threads.} The walk is a parallel loop over bodies. On a million
+bodies it goes from 2.79~s on one thread to 0.44~s on sixteen (6.3 times; the
+machine has 8 cores).
+\item \textbf{Cache.} Visiting bodies in tree order instead of input order
+makes the walk 2.2 times faster on one thread, with identical results.
+Neighbouring bodies open nearly the same cells, which are then still in the
+cache.
+\item \textbf{The build} takes 0.08~s and does not speed up with threads (1.3
+times at best). An earlier build that inserted bodies one at a time into
+single-body leaves took 0.41~s; the gain came from the algorithm, not from
+parallelism.
+\item \textbf{GPU.} The direct sum through OpenCL, in single precision, is 56
+times faster than the CPU's sixteen threads, with an error of
+$2 \times 10^{-5}$. In double precision the card is no faster than the CPU.
+Beyond about 32{,}000 bodies the tree on the CPU is faster than the direct sum
+on the GPU: 0.56~s against 12.7~s at a million.
+\end{itemize}
+
+\subsection{Application: two colliding disc galaxies}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{galaxy_collision.png}
+\caption{Two discs of 20{,}000 self-gravitating stars on a parabolic orbit.
+Blue spins with the orbit, orange against it.}
+\label{fig:galaxy}
+\end{figure}
+
+Two identical discs pass each other; one spins in the sense of the orbit and
+the other against it (Figure~\ref{fig:galaxy}). The first throws out a long
+tidal tail and the second stays compact, the result of Toomre \& Toomre
+(1972). The run uses the tree at $\theta = 0.5$ and leapfrog for 4000 steps.
+Total energy changes by 0.02\% from start to finish, which is the check that
+the numerics can be trusted here; the run takes 82 seconds.
+
+\section{Fast marching for the Eikonal equation}
+\label{sec:fmm}
+
+A front moving at speed $c(x, y)$ reaches each point at a time $T$ satisfying
+$|\nabla T| = 1/c$. Sethian's fast marching method (1996) solves this on a
+grid. For a cell with unknown $T$, let $a$ and $b$ be the smaller neighbouring
+values along $x$ and along $y$. One-sided differences towards those neighbours
+give
+\[
+\left(\frac{T - a}{h_x}\right)^2 + \left(\frac{T - b}{h_y}\right)^2 = \frac{1}{c^2},
+\]
+a quadratic whose larger root is the update. The result is never smaller than
+the values it used, so cells can be finalised in increasing order of $T$ with
+a heap, exactly as in Dijkstra's algorithm, for a cost of $O(N \log N)$.
+Dijkstra's own update would restrict paths to grid lines and overestimate
+diagonal distances by up to 41\% however fine the grid.
+
+Using two cells behind the front instead of one gives a second-order
+difference, $(3T - 4a + a_2)/2h$, which can be written $(T - a')/h'$ with
+$a' = (4a - a_2)/3$ and $h' = 2h/3$, so the same quadratic applies.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{eikonal_convergence.png}
+\caption{Mean error against grid spacing for three test problems with
+closed-form solutions.}
+\label{fig:eikonal}
+\end{figure}
+
+Figure~\ref{fig:eikonal} shows that both schemes reach their order (1.01 and
+2.06) when the cells near the source are given their exact values, and that
+neither does when started from a single cell: the solution is a cone there,
+with unbounded second derivatives at the tip, and the error made in the first
+few cells is carried along every ray.
+
+The second-order scheme at first converged at first order even with the exact
+start. A map of the error showed it was already present at the edge of the
+exactly initialised region. The solver was overwriting the given values near
+the source with its own, lower ones. Keeping source values fixed restored
+second order. The output had looked entirely reasonable; only the measured
+slope gave the bug away.
+
+\subsection{Application: the 2004 Indian Ocean tsunami}
+
+In water much shallower than its wavelength a wave travels at
+$c = \sqrt{g h}$, where $h$ is the depth. A map of ocean depth is therefore a
+map of speed, and the first arrival of a tsunami solves the Eikonal equation.
+On a latitude--longitude grid the only change is that the east--west cell
+width shrinks with the cosine of the latitude.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.56\textwidth]{tsunami_map.png}
+\includegraphics[width=0.42\textwidth]{tsunami_gauges.png}
+\caption{Left: computed arrival of the first wave, from the five fault
+segments outlined in black. Right: predicted against observed arrival at the
+tide gauges.}
+\label{fig:tsunami}
+\end{figure}
+
+Depths are from NOAA's ETOPO 2022 model on a 2 arc-minute grid (7.6 million
+cells). The source is the five-segment fault model of Grilli et al.\ (2007),
+each segment starting at its published time. Observed arrivals are the 59
+tide-gauge records with a travel time in NOAA's historical tsunami database;
+one, Broome, is marked there as uncertain and is left out of the statistics.
+
+Over the remaining 58 gauges the predicted minus observed arrival has mean
+$-1.2$ minutes and RMS 23.5 minutes, on travel times from 15 minutes to 13
+hours (Figure~\ref{fig:tsunami}). Starting from the epicentre alone gives a
+mean of $+32$ minutes and RMS 48.5. With the second-order scheme the mean
+changes by less than three minutes when the grid is coarsened by a factor of
+four, so the remaining error belongs to the model and the data, not to the
+grid: gauges sit in harbours and rivers the grid does not resolve, and the
+model describes only the first arrival.
+
+\section{Walk on spheres for Laplace's equation}
+
+Let $\nabla^2 u = 0$ inside a region with $u = g$ on its boundary. Such a $u$
+equals its own average over any circle (sphere) inside the region. To estimate
+$u(p)$, jump from $p$ to a uniformly random point on the largest circle around
+$p$ that fits, repeat from there, and stop once within a distance
+$\varepsilon$ of the boundary, recording $g$ at that point (Muller 1956). The
+mean over $n$ walks estimates $u(p)$. No grid is needed, only a function
+giving the distance to the boundary.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{walk_on_spheres.png}
+\caption{Left: RMS error over 400 repetitions against the number of walks.
+Right: jumps per walk against the stopping distance.}
+\label{fig:wos}
+\end{figure}
+
+There are two errors. The statistical error is that of a mean of $n$
+independent samples and falls like $n^{-1/2}$; the measured exponents are 0.50
+in a disc and 0.51 in a ball (Figure~\ref{fig:wos}). The estimator reports its
+own standard error, and 68.0\% of estimates fall within one of them and 95.4\%
+within two, as a normal distribution requires. The systematic error from
+stopping early is proportional to $\varepsilon$ (measured: $0.34\,\varepsilon$
+and $0.50\,\varepsilon$), while the cost grows only like
+$\log(1/\varepsilon)$: 3.3 more jumps per factor of ten in the disc and 7.5 in
+the ball.
+
+\section{Limits}
+
+The tree build does not scale with threads. The GPU code covers the direct
+sum only. Fast marching is two-dimensional, and walk on spheres handles only
+Laplace's equation with fixed boundary values. The galaxy model has no dark
+matter or gas and is confined to a plane; the tsunami model gives arrival
+times and not wave heights.
+
+\begin{thebibliography}{99}\setlength{\itemsep}{0pt}
+\bibitem{r1} J. Barnes and P. Hut, \emph{Nature} 324, 446 (1986).
+\bibitem{r2} J. E. Barnes, arXiv:2602.06295 (2026), section 2.3, for the
+acceptance rule with the offset term.
+\bibitem{r3} J. Dubinski, \emph{New Astronomy} 1, 133 (1996).
+\bibitem{r4} S. T. Grilli et al., \emph{J. Waterway, Port, Coastal, Ocean Eng.}
+133, 414 (2007); segment table as given in M. Ioualalen et al., \emph{J.
+Geophys. Res.} 112, C07024 (2007).
+\bibitem{r5} E. Hairer, C. Lubich and G. Wanner, \emph{Acta Numerica} 12, 399 (2003).
+\bibitem{r6} M. E. Muller, \emph{Ann. Math. Statist.} 27, 569 (1956).
+\bibitem{r7} J. K. Salmon and M. S. Warren, \emph{J. Comput. Phys.} 111, 136 (1994).
+\bibitem{r8} J. A. Sethian, \emph{PNAS} 93, 1591 (1996).
+\bibitem{r9} A. Toomre and J. Toomre, \emph{Astrophys. J.} 178, 623 (1972).
+\bibitem{r10} H. Yoshida, \emph{Phys. Lett. A} 150, 262 (1990).
+\end{thebibliography}
+
+\end{document}

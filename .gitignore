@@ -1,0 +1,7 @@
+build*/
+results/
+__pycache__/
+.venv/
+
+# Downloaded ocean-depth grid: 64 MB, fetched by demos/tsunami/fetch_data.py.
+demos/tsunami/data/
